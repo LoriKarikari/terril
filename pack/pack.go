@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 )
 
 type Role uint8
@@ -40,7 +41,8 @@ type runtime struct {
 
 var providers = []provider{goProvider, rustProvider, pythonProvider, rubyProvider, phpProvider, dotnetProvider, nodeProvider, staticProvider}
 
-func New(f *Facts, forceProvider string) (*Plan, error) {
+func New(f *Facts, forceProvider string, today time.Time) (*Plan, error) {
+	f.today = today
 	roles := map[string]Role{}
 	for _, p := range providers {
 		roles[p.name] = p.detect(f)
@@ -105,7 +107,7 @@ func New(f *Facts, forceProvider string) (*Plan, error) {
 		if err != nil {
 			return nil, err
 		}
-		if w := p.runtime.versions.warning(v, f.Today); w != "" {
+		if w := p.runtime.versions.warning(v, f.today); w != "" {
 			plan.Warnings = append(plan.Warnings, Warning{RuntimeEndOfLife, w})
 		}
 	}

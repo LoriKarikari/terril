@@ -293,7 +293,7 @@ func testApp(t *testing.T, f fixture, r *appResult) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		plan, err := pack.New(facts, "")
+		plan, err := pack.New(facts, "", time.Now())
 		if err != nil {
 			t.Fatal(err)
 		}

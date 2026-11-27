@@ -24,7 +24,7 @@ var rubyEnv = []Env{
 }
 
 func rubyVersion(f *Facts) (string, error) {
-	return rubyVersions.pick(f.Ruby.Version, f.Today)
+	return rubyVersions.pick(f.Ruby.Version, f.today)
 }
 
 func planRuby(f *Facts, assets []string) ([]Stage, Runtime, error) {

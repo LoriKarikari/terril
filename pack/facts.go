@@ -25,9 +25,7 @@ import (
 )
 
 type Facts struct {
-	Dir string
-	// The day to check end-of-life dates against.
-	Today       time.Time
+	Dir         string
 	Workspace   *Workspace
 	UvWorkspace *Workspace
 	Node        *Node
@@ -45,6 +43,8 @@ type Facts struct {
 	problems map[string]error
 	// The first file that exists but couldn't be read.
 	readErr error
+	// New sets the day to check end-of-life dates against.
+	today time.Time
 }
 
 func (f *Facts) cantBuild(provider string, err error) {
@@ -105,7 +105,7 @@ func Read(dir string) (*Facts, error) {
 	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
 		return nil, fmt.Errorf("%s is not a directory", dir)
 	}
-	f := &Facts{Dir: dir, Today: time.Now().UTC()}
+	f := &Facts{Dir: dir}
 	// The rename hint goes first, so no other error hides it.
 	if f.Has("wolkpack.toml") {
 		return nil, errors.New("wolkpack.toml is now terril.toml; rename the file")

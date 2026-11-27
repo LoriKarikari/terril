@@ -172,7 +172,7 @@ func nodeModulesExcludes(f *Facts) []string {
 // An exact version builds on the newest release of its major line. Docker Hub has trixie images
 // only for releases since mid-2025, and Node keeps compatibility within a major line.
 func nodeVersion(f *Facts) (string, error) {
-	v, err := nodeVersions.pick(f.Node.Version, f.Today)
+	v, err := nodeVersions.pick(f.Node.Version, f.today)
 	major, _, _ := strings.Cut(v, ".")
 	return major, err
 }

@@ -48,7 +48,7 @@ var pythonRuntimeExcludes = []string{
 }
 
 func pythonVersion(f *Facts) (string, error) {
-	return pythonVersions.pick(f.Python.Version, f.Today)
+	return pythonVersions.pick(f.Python.Version, f.today)
 }
 
 var venvPath = Env{"PATH", venv + "/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"}

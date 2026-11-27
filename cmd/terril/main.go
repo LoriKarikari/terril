@@ -134,13 +134,14 @@ func makePlan(dir, provider string, env *envFlags) (*pack.Plan, error) {
 	if err != nil {
 		return nil, err
 	}
+	today := time.Now().UTC()
 	// Tests set the date to check end-of-life warnings and refusals without waiting for them.
-	if today := os.Getenv("TERRIL_TODAY"); today != "" {
-		if facts.Today, err = time.Parse(time.DateOnly, today); err != nil {
+	if s := os.Getenv("TERRIL_TODAY"); s != "" {
+		if today, err = time.Parse(time.DateOnly, s); err != nil {
 			return nil, fmt.Errorf("TERRIL_TODAY: %w", err)
 		}
 	}
-	plan, err := pack.New(facts, provider)
+	plan, err := pack.New(facts, provider, today)
 	if err != nil {
 		return nil, err
 	}

@@ -44,9 +44,9 @@ func dotnetVersion(f *Facts) (string, error) {
 	d := f.DotNet
 	v, ok := strings.CutPrefix(d.TargetFramework, "net")
 	if _, known := dotnetVersions.release(v); !ok || !known {
-		return "", fmt.Errorf("%s targets %q; terril builds net%s", d.Project, d.TargetFramework, strings.Join(dotnetVersions.supported(f.Today), ", net"))
+		return "", fmt.Errorf("%s targets %q; terril builds net%s", d.Project, d.TargetFramework, strings.Join(dotnetVersions.supported(f.today), ", net"))
 	}
-	if _, err := dotnetVersions.pick(v, f.Today); err != nil {
+	if _, err := dotnetVersions.pick(v, f.today); err != nil {
 		return "", fmt.Errorf("%s: %w", d.Project, err)
 	}
 	return v, nil
