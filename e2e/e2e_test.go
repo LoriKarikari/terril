@@ -398,6 +398,10 @@ func testApp(t *testing.T, f fixture, r *appResult) {
 		r.fail(t, "the plan installs a tool at latest; pin it, see AGENTS.md")
 		return
 	}
+	if ref, ok := majorTag(string(plan)); ok {
+		r.fail(t, "the plan pulls %s, which moves to each new minor release; pin it, see AGENTS.md", ref)
+		return
+	}
 	if ref, other, ok := twoTags(string(plan)); ok {
 		r.fail(t, "the plan pulls both %s and %s", ref, other)
 		return
@@ -713,9 +717,21 @@ var (
 	summaryRe  = regexp.MustCompile(`(?m)^# terril: (.*)$`)
 	imageRefRe = regexp.MustCompile(`(?m)^FROM (\S+)|--from=(\S+)`)
 	latestRe   = regexp.MustCompile(`[@:]latest\b`)
+	majorTagRe = regexp.MustCompile(`^\d+(-|$)`)
 	debianRe   = regexp.MustCompile(`(?m)^ID="?debian"?$`)
 	debian13Re = regexp.MustCompile(`(?m)^VERSION_ID="?13"?$`)
 )
+
+// Node is the exception, because terril builds the newest release of the app's Node major.
+func majorTag(plan string) (string, bool) {
+	for _, m := range imageRefRe.FindAllStringSubmatch(plan, -1) {
+		ref := m[1] + m[2]
+		if repo, tag, ok := strings.Cut(ref, ":"); ok && repo != "node" && majorTagRe.MatchString(tag) {
+			return ref, true
+		}
+	}
+	return "", false
+}
 
 // Two versions of one image variant, such as sdk:10.0 and sdk:10.0.100, are two pulls of nearly
 // the same image. A build image and its slim or distroless variant are different images.

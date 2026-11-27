@@ -68,6 +68,9 @@ const corepackVersion = "0.36.0"
 // pin: datasource=npm depName=pnpm
 const pnpmVersion = "12.23.0"
 
+// pin: datasource=npm depName=bun
+const bunDefaultVersion = "1.4.5"
+
 func corepackYarn(*Node) []Step {
 	return []Step{
 		Env{"COREPACK_ENABLE_DOWNLOAD_PROMPT", "0"},
@@ -145,7 +148,7 @@ func bunVersion(n *Node) string {
 	if n.ManagerVersion != "" {
 		return n.ManagerVersion
 	}
-	return "1"
+	return bunDefaultVersion
 }
 
 // Files in node_modules that Node never loads to run an app. License files stay, because
