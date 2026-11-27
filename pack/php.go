@@ -70,14 +70,13 @@ func planPHP(f *Facts, assets []string) ([]Stage, Runtime, error) {
 		Add{URL: frankenphpURL("x86_64"), SHA256: frankenphpAmd64},
 		Add{URL: frankenphpURL("aarch64"), SHA256: frankenphpArm64})
 
-	steps := []Step{
-		Copy{From: fromStage("frankenphp"), Src: []string{"/frankenphp"}, Dst: "/usr/local/bin/frankenphp"},
-		File{Path: "/usr/local/bin/php", Content: phpWrapper, Executable: true},
-		Copy{From: fromImage("gcr.io/distroless/static-debian13"), Src: []string{"/etc/ssl/certs/"}, Dst: "/etc/ssl/certs/"},
-	}
+	var steps []Step
 	if f.PHP.Composer {
 		cache := caches("/root/.cache/composer")
 		steps = append(steps,
+			Copy{From: fromStage("frankenphp"), Src: []string{"/frankenphp"}, Dst: "/usr/local/bin/frankenphp"},
+			File{Path: "/usr/local/bin/php", Content: phpWrapper, Executable: true},
+			Copy{From: fromImage("gcr.io/distroless/static-debian13"), Src: []string{"/etc/ssl/certs/"}, Dst: "/etc/ssl/certs/"},
 			Copy{From: fromImage("composer:" + composerVersion), Src: []string{"/usr/bin/composer"}, Dst: "/usr/local/bin/composer"},
 			// Composer runs @php scripts with PHP_BINARY, which would otherwise be frankenphp itself.
 			Env{"PHP_BINARY", "/usr/local/bin/php"},

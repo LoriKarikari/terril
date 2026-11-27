@@ -112,6 +112,7 @@ type fixture struct {
 	secrets     []string
 	runEnv      []string
 	encoding    string
+	planAbsent  []string
 }
 
 func fixtures(t *testing.T) []fixture {
@@ -150,6 +151,7 @@ func fixtures(t *testing.T) []fixture {
 		f.excludes = readLines(t, root, "context-excludes")
 		f.runEnv = readLines(t, root, "run-env")
 		f.encoding, _ = readFile(t, root, "content-encoding")
+		f.planAbsent = readLines(t, root, "plan-absent")
 		for _, line := range readLines(t, root, "build-env") {
 			kv, secret := strings.CutPrefix(line, "secret ")
 			if _, v, ok := strings.Cut(kv, "="); !ok || len(v) < 8 {
@@ -399,6 +401,12 @@ func testApp(t *testing.T, f fixture, r *appResult) {
 	if latestRe.Match(plan) {
 		r.fail(t, "the plan installs a tool at latest; pin it, see AGENTS.md")
 		return
+	}
+	for _, s := range f.planAbsent {
+		if strings.Contains(string(plan), s) {
+			r.fail(t, "the plan has %q, which plan-absent lists", s)
+			return
+		}
 	}
 	if ref, ok := majorTag(string(plan)); ok {
 		r.fail(t, "the plan pulls %s, which moves to each new minor release; pin it, see AGENTS.md", ref)

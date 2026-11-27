@@ -379,7 +379,6 @@ func planNode(f *Facts, _ []string) ([]Stage, Runtime, error) {
 	if err != nil {
 		return nil, Runtime{}, err
 	}
-	build.Steps = append(build.Steps, nodePrune(f))
 	start, err := nodeStart(f)
 	if err != nil && f.Start == "" {
 		out := f.Node.ViteOutDir
@@ -394,6 +393,7 @@ func planNode(f *Facts, _ []string) ([]Stage, Runtime, error) {
 		rt, err := staticRuntime(f, site, true)
 		return []Stage{build}, rt, err
 	}
+	build.Steps = append(build.Steps, nodePrune(f))
 	env := slices.Clone(nodeEnv)
 	if f.Node.PnP {
 		env = append(env, Env{"NODE_OPTIONS", "--require /app/.pnp.cjs"})
