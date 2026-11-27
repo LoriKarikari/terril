@@ -3,10 +3,10 @@ package pack
 import "slices"
 
 var rustProvider = provider{
-	name:     "rust",
-	manifest: "Cargo.toml",
-	detect:   func(f *Facts) Role { return primaryIf(f.Rust != nil) },
-	plan:     planRust,
+	name:      "rust",
+	manifests: []string{"Cargo.toml"},
+	detect:    func(f *Facts) Role { return primaryIf(f.Rust != nil) },
+	plan:      planRust,
 }
 
 // pin: datasource=docker depName=rust

@@ -6,11 +6,11 @@ import (
 )
 
 var rubyProvider = provider{
-	name:     "ruby",
-	manifest: "Gemfile",
-	detect:   func(f *Facts) Role { return primaryIf(f.Ruby != nil) },
-	plan:     planRuby,
-	runtime:  &runtime{versions: &rubyVersions, version: rubyVersion},
+	name:      "ruby",
+	manifests: []string{"Gemfile"},
+	detect:    func(f *Facts) Role { return primaryIf(f.Ruby != nil) },
+	plan:      planRuby,
+	runtime:   &runtime{versions: &rubyVersions, version: rubyVersion},
 }
 
 const bundlePath = "/usr/local/bundle"

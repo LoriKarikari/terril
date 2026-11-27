@@ -8,10 +8,10 @@ import (
 )
 
 var phpProvider = provider{
-	name:     "php",
-	manifest: "index.php or public/index.php",
-	detect:   func(f *Facts) Role { return primaryIf(f.PHP != nil) },
-	plan:     planPHP,
+	name:      "php",
+	manifests: []string{"index.php", "public/index.php"},
+	detect:    func(f *Facts) Role { return primaryIf(f.PHP != nil) },
+	plan:      planPHP,
 }
 
 // FrankenPHP's static build embeds PHP and its extensions in one binary, so the runtime

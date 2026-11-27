@@ -1,7 +1,6 @@
 package pack
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -26,8 +25,8 @@ func primaryIf(detected bool) Role {
 
 type provider struct {
 	name string
-	// Named in the error when --provider or terril.toml picks a provider that detects nothing.
-	manifest   string
+	// The files that make a provider detect an app, named in the errors when none of them exist.
+	manifests  []string
 	detect     func(*Facts) Role
 	plan       func(f *Facts, assetStages []string) ([]Stage, Runtime, error)
 	assetStage func(f *Facts, name string) (Stage, error)
@@ -141,7 +140,7 @@ func pickPrimary(roles map[string]Role, force string) (provider, error) {
 		for _, p := range providers {
 			if p.name == force {
 				if roles[p.name] == 0 {
-					return provider{}, fmt.Errorf("no %s found; can't build this app as %s", p.manifest, p.name)
+					return provider{}, fmt.Errorf("no %s found; can't build this app as %s", orList(p.manifests), p.name)
 				}
 				return p, nil
 			}
@@ -160,7 +159,11 @@ func pickPrimary(roles map[string]Role, force string) (provider, error) {
 
 	switch len(candidates) {
 	case 0:
-		return provider{}, errors.New("no package.json, requirements.txt, pyproject.toml, Gemfile, composer.json, index.php, *.csproj, Cargo.toml, go.mod or index.html found; don't know how to build this app")
+		var manifests []string
+		for _, p := range providers {
+			manifests = append(manifests, p.manifests...)
+		}
+		return provider{}, fmt.Errorf("no %s found; don't know how to build this app", orList(manifests))
 	case 1:
 		return candidates[0], nil
 	}
@@ -174,6 +177,13 @@ func pickPrimary(roles map[string]Role, force string) (provider, error) {
 	}
 	return provider{}, fmt.Errorf("several providers can run this app (%s); pick one with --provider %s",
 		strings.Join(names, ", "), strings.Join(names, "|"))
+}
+
+func orList(items []string) string {
+	if len(items) == 1 {
+		return items[0]
+	}
+	return strings.Join(items[:len(items)-1], ", ") + " or " + items[len(items)-1]
 }
 
 func providerNames() []string {

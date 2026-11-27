@@ -7,11 +7,11 @@ import (
 )
 
 var pythonProvider = provider{
-	name:     "python",
-	manifest: "requirements.txt or pyproject.toml",
-	detect:   func(f *Facts) Role { return primaryIf(f.Python != nil) },
-	plan:     planPython,
-	runtime:  &runtime{versions: &pythonVersions, version: pythonVersion},
+	name:      "python",
+	manifests: []string{"requirements.txt", "pyproject.toml"},
+	detect:    func(f *Facts) Role { return primaryIf(f.Python != nil) },
+	plan:      planPython,
+	runtime:   &runtime{versions: &pythonVersions, version: pythonVersion},
 }
 
 const venv = "/app/.venv"

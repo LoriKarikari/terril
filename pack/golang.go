@@ -9,10 +9,10 @@ import (
 )
 
 var goProvider = provider{
-	name:     "go",
-	manifest: "go.mod",
-	detect:   func(f *Facts) Role { return primaryIf(f.Go != nil) },
-	plan:     planGo,
+	name:      "go",
+	manifests: []string{"go.mod"},
+	detect:    func(f *Facts) Role { return primaryIf(f.Go != nil) },
+	plan:      planGo,
 }
 
 // pin: datasource=docker depName=golang

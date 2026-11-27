@@ -8,11 +8,11 @@ import (
 )
 
 var dotnetProvider = provider{
-	name:     "dotnet",
-	manifest: ".csproj file",
-	detect:   func(f *Facts) Role { return primaryIf(f.DotNet != nil) },
-	plan:     planDotNet,
-	runtime:  &runtime{versions: &dotnetVersions, version: dotnetVersion},
+	name:      "dotnet",
+	manifests: []string{"*.csproj"},
+	detect:    func(f *Facts) Role { return primaryIf(f.DotNet != nil) },
+	plan:      planDotNet,
+	runtime:   &runtime{versions: &dotnetVersions, version: dotnetVersion},
 }
 
 const dotnetImages = "mcr.microsoft.com/dotnet/"
