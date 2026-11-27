@@ -111,6 +111,7 @@ type fixture struct {
 	buildEnv    []string
 	secrets     []string
 	runEnv      []string
+	encoding    string
 }
 
 func fixtures(t *testing.T) []fixture {
@@ -148,6 +149,7 @@ func fixtures(t *testing.T) []fixture {
 		f.unreadable = readLines(t, root, "unreadable")
 		f.excludes = readLines(t, root, "context-excludes")
 		f.runEnv = readLines(t, root, "run-env")
+		f.encoding, _ = readFile(t, root, "content-encoding")
 		for _, line := range readLines(t, root, "build-env") {
 			kv, secret := strings.CutPrefix(line, "secret ")
 			if _, v, ok := strings.Cut(kv, "="); !ok || len(v) < 8 {
@@ -689,7 +691,7 @@ func serve(t *testing.T, image string, f fixture, log *os.File) (string, error) 
 		default:
 			body = string(b)
 			if strings.Contains(body, f.expect) {
-				return body, nil
+				return body, checkEncoding(client, "http://"+addr+f.path, f.encoding)
 			}
 			last = "200 without the expected text"
 		}
@@ -699,6 +701,27 @@ func serve(t *testing.T, image string, f fixture, log *os.File) (string, error) 
 		return body, nil
 	}
 	return "", fmt.Errorf("the app didn't answer %s within 30 seconds; last try: %s", f.path, last)
+}
+
+// The content-encoding file names an encoding the app must answer with when the client accepts it.
+func checkEncoding(client *http.Client, url, want string) error {
+	if want == "" {
+		return nil
+	}
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Accept-Encoding", want)
+	res, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	_ = res.Body.Close()
+	if got := res.Header.Get("Content-Encoding"); got != want {
+		return fmt.Errorf("the app answered Accept-Encoding: %s with Content-Encoding %q", want, got)
+	}
+	return nil
 }
 
 func TestCache(t *testing.T) {

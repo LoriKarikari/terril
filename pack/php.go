@@ -58,8 +58,7 @@ const frankenphpCaddyfile = "{\n" + caddyGlobal + `	frankenphp {
 
 :{$PORT} {
 	root * %s
-	encode zstd gzip
-	php_server
+` + caddyEncode + `	php_server
 }
 `
 

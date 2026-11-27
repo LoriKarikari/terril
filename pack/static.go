@@ -34,6 +34,8 @@ const caddyVersion = "2.11-alpine"
 // Admin and automatic HTTPS are off because the container sits behind a proxy.
 const caddyGlobal = "\tadmin off\n\tauto_https off\n"
 
+const caddyEncode = "\tencode zstd gzip\n"
+
 // Caddy writes its config and certificate state under these, and HOME isn't writable by UID 1000
 // in every image.
 var caddyEnv = []Env{{"XDG_CONFIG_HOME", "/tmp/caddy"}, {"XDG_DATA_HOME", "/tmp/caddy"}}
@@ -42,8 +44,7 @@ const caddyfile = "{\n" + caddyGlobal + `}
 
 :{$PORT} {
 	root * /srv
-	encode gzip
-%s	file_server
+` + caddyEncode + `%s	file_server
 }
 `
 
