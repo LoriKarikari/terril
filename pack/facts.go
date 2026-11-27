@@ -497,16 +497,27 @@ func inWorkspace(patterns []string, rel string) bool {
 	return in
 }
 
-func readMembers(root string, patterns []string) (map[string]Member, error) {
-	members := map[string]Member{}
-	err := filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+// walk calls fn with every file under root. It skips node_modules, hidden folders, which
+// workspace tools and build tools ignore too, and the folders skip names.
+func walk(root string, skip func(dir string) bool, fn func(p string) error) error {
+	return filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if d.IsDir() && (d.Name() == "node_modules" || d.Name() == ".git") {
+		if !d.IsDir() {
+			return fn(p)
+		}
+		if p != root && (d.Name() == "node_modules" || strings.HasPrefix(d.Name(), ".") || skip != nil && skip(p)) {
 			return filepath.SkipDir
 		}
-		if d.Name() != "package.json" || p == filepath.Join(root, "package.json") {
+		return nil
+	})
+}
+
+func readMembers(root string, patterns []string) (map[string]Member, error) {
+	members := map[string]Member{}
+	err := walk(root, nil, func(p string) error {
+		if filepath.Base(p) != "package.json" || p == filepath.Join(root, "package.json") {
 			return nil
 		}
 		rel, _ := filepath.Rel(root, filepath.Dir(p))
@@ -730,14 +741,8 @@ func findUvWorkspace(dir string) (*Workspace, error) {
 
 func uvMemberDirs(root string, members, exclude []string) ([]string, error) {
 	var dirs []string
-	err := filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() && (strings.HasPrefix(d.Name(), ".") && p != root || d.Name() == "node_modules") {
-			return filepath.SkipDir
-		}
-		if d.Name() != "pyproject.toml" || p == filepath.Join(root, "pyproject.toml") {
+	err := walk(root, nil, func(p string) error {
+		if filepath.Base(p) != "pyproject.toml" || p == filepath.Join(root, "pyproject.toml") {
 			return nil
 		}
 		rel, _ := filepath.Rel(root, filepath.Dir(p))
@@ -903,14 +908,10 @@ type csproj struct {
 
 func readDotNet(f *Facts) (*DotNet, error) {
 	var projects []string
-	err := filepath.WalkDir(f.Dir, func(p string, d os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() && p != f.Dir && (d.Name() == "bin" || d.Name() == "obj" || d.Name() == "node_modules" || strings.HasPrefix(d.Name(), ".")) {
-			return filepath.SkipDir
-		}
-		if strings.HasSuffix(d.Name(), ".csproj") {
+	// bin and obj hold build output, which can include copies of the project files.
+	skip := func(dir string) bool { name := filepath.Base(dir); return name == "bin" || name == "obj" }
+	err := walk(f.Dir, skip, func(p string) error {
+		if strings.HasSuffix(p, ".csproj") {
 			rel, _ := filepath.Rel(f.Dir, p)
 			projects = append(projects, filepath.ToSlash(rel))
 		}
@@ -1172,17 +1173,12 @@ func goUsesCgo(f *Facts, m *modfile.File) (bool, error) {
 		}
 	}
 	found := false
-	err := filepath.WalkDir(f.Dir, func(p string, d os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			name := d.Name()
-			if p != f.Dir && (name == "vendor" || name == "testdata" || name == "node_modules" || strings.HasPrefix(name, ".") || fileExists(filepath.Join(p, "go.mod"))) {
-				return filepath.SkipDir
-			}
-			return nil
-		}
+	// The go tool doesn't build vendor, testdata or nested modules into this module's binary.
+	skip := func(dir string) bool {
+		name := filepath.Base(dir)
+		return name == "vendor" || name == "testdata" || fileExists(filepath.Join(dir, "go.mod"))
+	}
+	err := walk(f.Dir, skip, func(p string) error {
 		if !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
 			return nil
 		}
