@@ -256,6 +256,34 @@ func readNode(f *Facts) (*Node, error) {
 	if err := json.Unmarshal([]byte(s), &n.Package); err != nil {
 		return nil, fmt.Errorf("package.json: %w", err)
 	}
+	if err := readNodeManager(f, n); err != nil {
+		return nil, err
+	}
+	if n.Lockfile == "package-lock.json" && f.Workspace == nil {
+		lock, _ := f.read("package-lock.json")
+		var err error
+		if n.Bins, err = lockBins(lock); err != nil {
+			return nil, err
+		}
+	}
+	n.Version = strings.TrimPrefix(f.firstLine(f.Dir, ".nvmrc", ".node-version"), "v")
+	if n.Version == "" && f.Workspace != nil {
+		n.Version = strings.TrimPrefix(f.firstLine(f.Workspace.Root, ".nvmrc", ".node-version"), "v")
+	}
+	if n.Version == "" || strings.HasPrefix(n.Version, "lts") {
+		n.Version = n.Package.Engines.Node
+	}
+	if pkg := n.Package; pkg.Dependencies["vite"] != "" || pkg.DevDependencies["vite"] != "" {
+		var err error
+		if n.ViteOutDir, err = readViteOutDir(f); err != nil {
+			return nil, err
+		}
+	}
+	return n, nil
+}
+
+// readNodeManager sets the package manager, its version and the lockfile.
+func readNodeManager(f *Facts, n *Node) error {
 	// bun.lock and bun.lockb are one manager's, so only lockfiles of different managers clash.
 	var lockfiles []string
 	managers := map[NodeManager]bool{}
@@ -277,7 +305,7 @@ func readNode(f *Facts) (*Node, error) {
 		if rootPkg, ok := f.rootRead("package.json"); ok {
 			var root PackageJSON
 			if err := json.Unmarshal([]byte(rootPkg), &root); err != nil {
-				return nil, fmt.Errorf("%s: %w", filepath.Join(f.root(), "package.json"), err)
+				return fmt.Errorf("%s: %w", filepath.Join(f.root(), "package.json"), err)
 			}
 			pm = root.PackageManager
 		}
@@ -297,13 +325,6 @@ func readNode(f *Facts) (*Node, error) {
 	if n.Manager == "" {
 		n.Manager = NodeNPM
 	}
-	if n.Lockfile == "package-lock.json" && f.Workspace == nil {
-		lock, _ := f.read("package-lock.json")
-		var err error
-		if n.Bins, err = lockBins(lock); err != nil {
-			return nil, err
-		}
-	}
 	if n.Manager == NodeYarn {
 		lock, _ := f.rootRead("yarn.lock")
 		major, _, _ := strings.Cut(n.ManagerVersion, ".")
@@ -314,43 +335,36 @@ func readNode(f *Facts) (*Node, error) {
 			}
 			if s, ok := f.rootRead(".yarnrc.yml"); ok {
 				if err := yaml.Unmarshal([]byte(s), &yarnrc); err != nil {
-					return nil, fmt.Errorf("%s: %w", filepath.Join(f.root(), ".yarnrc.yml"), err)
+					return fmt.Errorf("%s: %w", filepath.Join(f.root(), ".yarnrc.yml"), err)
 				}
 			}
 			n.PnP = yarnrc.NodeLinker != "node-modules" && yarnrc.NodeLinker != "pnpm"
 		}
 	}
-	n.Version = strings.TrimPrefix(f.firstLine(f.Dir, ".nvmrc", ".node-version"), "v")
-	if n.Version == "" && f.Workspace != nil {
-		n.Version = strings.TrimPrefix(f.firstLine(f.Workspace.Root, ".nvmrc", ".node-version"), "v")
-	}
-	if n.Version == "" || strings.HasPrefix(n.Version, "lts") {
-		n.Version = n.Package.Engines.Node
-	}
-	pkg := n.Package
-	if pkg.Dependencies["vite"] != "" || pkg.DevDependencies["vite"] != "" {
-		n.ViteOutDir = "dist"
-		for _, name := range []string{"vite.config.ts", "vite.config.js", "vite.config.mts", "vite.config.mjs"} {
-			src, ok := f.read(name)
-			if !ok {
-				continue
-			}
-			var dirs []string
-			for _, m := range viteOutDirRe.FindAllStringSubmatch(jsCommentRe.ReplaceAllString(src, ""), -1) {
-				if d := path.Clean(m[1]); !slices.Contains(dirs, d) {
-					dirs = append(dirs, d)
-				}
-			}
-			if len(dirs) > 1 {
-				return nil, fmt.Errorf("%s sets outDir to %s; terril can't tell which one vite build writes", name, strings.Join(dirs, " and "))
-			}
-			if len(dirs) == 1 {
-				n.ViteOutDir = dirs[0]
-			}
-			break
+	return nil
+}
+
+func readViteOutDir(f *Facts) (string, error) {
+	for _, name := range []string{"vite.config.ts", "vite.config.js", "vite.config.mts", "vite.config.mjs"} {
+		src, ok := f.read(name)
+		if !ok {
+			continue
 		}
+		var dirs []string
+		for _, m := range viteOutDirRe.FindAllStringSubmatch(jsCommentRe.ReplaceAllString(src, ""), -1) {
+			if d := path.Clean(m[1]); !slices.Contains(dirs, d) {
+				dirs = append(dirs, d)
+			}
+		}
+		if len(dirs) > 1 {
+			return "", fmt.Errorf("%s sets outDir to %s; terril can't tell which one vite build writes", name, strings.Join(dirs, " and "))
+		}
+		if len(dirs) == 1 {
+			return dirs[0], nil
+		}
+		break
 	}
-	return n, nil
+	return "dist", nil
 }
 
 var (

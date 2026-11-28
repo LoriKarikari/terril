@@ -58,21 +58,9 @@ func New(f *Facts, forceProvider string, today time.Time) (*Plan, error) {
 		return nil, err
 	}
 
-	plan := &Plan{Provider: primary.name, Context: f.Dir}
-	if f.Workspace != nil {
-		if primary.name != "node" {
-			return nil, fmt.Errorf("%s is in the JS workspace at %s, but builds as %s; workspaces only support node apps", f.Dir, f.Workspace.Root, primary.name)
-		}
-		plan.Context = f.Workspace.Root
-	}
-	if ws := f.UvWorkspace; ws != nil {
-		if primary.name != "python" {
-			return nil, fmt.Errorf("%s is in the uv workspace at %s, but builds as %s", f.Dir, ws.Root, primary.name)
-		}
-		if roles["node"]&Assets != 0 {
-			return nil, fmt.Errorf("%s builds Node assets, which terril doesn't support inside a uv workspace yet", f.Dir)
-		}
-		plan.Context = ws.Root
+	plan := &Plan{Provider: primary.name}
+	if plan.Context, err = buildContext(f, primary, roles); err != nil {
+		return nil, err
 	}
 	var assetNames []string
 	for _, p := range withRole(roles, Assets) {
@@ -98,8 +86,37 @@ func New(f *Facts, forceProvider string, today time.Time) (*Plan, error) {
 	}
 	plan.Stages = append(plan.Stages, stages...)
 	plan.Runtime = rt
+	if plan.Warnings, err = endOfLifeWarnings(f, primary, plan.Assets); err != nil {
+		return nil, err
+	}
+	applyConfig(f, plan)
+	return plan, nil
+}
+
+// The build context is the workspace root when the app is a workspace member.
+func buildContext(f *Facts, primary provider, roles map[string]Role) (string, error) {
+	if f.Workspace != nil {
+		if primary.name != "node" {
+			return "", fmt.Errorf("%s is in the JS workspace at %s, but builds as %s; workspaces only support node apps", f.Dir, f.Workspace.Root, primary.name)
+		}
+		return f.Workspace.Root, nil
+	}
+	if ws := f.UvWorkspace; ws != nil {
+		if primary.name != "python" {
+			return "", fmt.Errorf("%s is in the uv workspace at %s, but builds as %s", f.Dir, ws.Root, primary.name)
+		}
+		if roles["node"]&Assets != 0 {
+			return "", fmt.Errorf("%s builds Node assets, which terril doesn't support inside a uv workspace yet", f.Dir)
+		}
+		return ws.Root, nil
+	}
+	return f.Dir, nil
+}
+
+func endOfLifeWarnings(f *Facts, primary provider, assets []string) ([]Warning, error) {
+	var warnings []Warning
 	for _, p := range providers {
-		if p.runtime == nil || p.name != primary.name && !slices.Contains(plan.Assets, p.name) {
+		if p.runtime == nil || p.name != primary.name && !slices.Contains(assets, p.name) {
 			continue
 		}
 		v, err := p.runtime.version(f)
@@ -107,9 +124,14 @@ func New(f *Facts, forceProvider string, today time.Time) (*Plan, error) {
 			return nil, err
 		}
 		if w := p.runtime.versions.warning(v, f.today); w != "" {
-			plan.Warnings = append(plan.Warnings, Warning{RuntimeEndOfLife, w})
+			warnings = append(warnings, Warning{RuntimeEndOfLife, w})
 		}
 	}
+	return warnings, nil
+}
+
+// applyConfig applies the start command and the apt packages from terril.toml.
+func applyConfig(f *Facts, plan *Plan) {
 	if f.Start != "" {
 		plan.Runtime.Cmd = Cmd{"sh", "-c", f.Start}
 	}
@@ -127,7 +149,6 @@ func New(f *Facts, forceProvider string, today time.Time) (*Plan, error) {
 	if strings.HasSuffix(plan.Runtime.From, "trixie-slim") && !slices.Contains(plan.Runtime.Packages, "ca-certificates") {
 		plan.Runtime.Packages = append([]string{"ca-certificates"}, plan.Runtime.Packages...)
 	}
-	return plan, nil
 }
 
 // Distroless images have no shell for a custom start command and no apt for packages.
