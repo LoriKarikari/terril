@@ -236,14 +236,14 @@ func nodeWorkspaceBuild(f *Facts, m nodeManager, steps []Step) ([]Step, error) {
 		return nil, err
 	}
 	// The install reads every member's package.json, but not their source.
-	manifests := []string{"package.json"}
-	for _, name := range []string{n.Lockfile, "pnpm-workspace.yaml", ".yarnrc.yml", ".yarn/releases", ".yarn/plugins", ".yarn/patches", "patches"} {
-		if name != "" && f.rootHas(name) {
-			manifests = append(manifests, name)
-		}
-	}
+	manifests := nodeInstallInputs(f)
 	for _, dir := range f.Workspace.Dirs {
 		manifests = append(manifests, dir+"/package.json")
+		for _, name := range prismaInputs {
+			if f.rootHas(path.Join(dir, name)) {
+				manifests = append(manifests, path.Join(dir, name))
+			}
+		}
 	}
 	steps = append(steps,
 		Copy{Src: manifests, Dst: "./", Parents: true},
@@ -256,17 +256,27 @@ func nodeWorkspaceBuild(f *Facts, m nodeManager, steps []Step) ([]Step, error) {
 	return steps, nil
 }
 
+// Package managers and install scripts read these besides package.json and the lockfile. Prisma's
+// postinstall generates its client from prisma/schema.prisma.
+var (
+	nodeConfigInputs = []string{".npmrc", ".yarnrc.yml", "pnpm-workspace.yaml", ".yarn/releases", ".yarn/plugins", ".yarn/patches", "patches"}
+	prismaInputs     = []string{"prisma", "prisma.config.ts"}
+)
+
+func nodeInstallInputs(f *Facts) []string {
+	inputs := []string{"package.json"}
+	for _, name := range slices.Concat([]string{f.Node.Lockfile}, nodeConfigInputs, prismaInputs) {
+		if name != "" && f.rootHas(name) {
+			inputs = append(inputs, name)
+		}
+	}
+	return inputs
+}
+
 func nodePackageBuild(f *Facts, m nodeManager, steps []Step) []Step {
 	n := f.Node
-	manifests := []string{"package.json"}
-	if n.Lockfile != "" {
-		manifests = append(manifests, n.Lockfile)
-	}
-	if f.Has(".yarnrc.yml") {
-		manifests = append(manifests, ".yarnrc.yml")
-	}
 	steps = append(steps,
-		Copy{Src: manifests, Dst: "./"},
+		Copy{Src: nodeInstallInputs(f), Dst: "./", Parents: true},
 		Run{Cmd: nodeInstall(n, m), Caches: m.caches()},
 		copySource(),
 	)

@@ -1,0 +1,7 @@
+{
+  "name": "node-prisma-postinstall",
+  "scripts": {
+    "postinstall": "node -e \"const fs=require('fs');fs.mkdirSync('generated',{recursive:true});fs.writeFileSync('generated/client.json',JSON.stringify({model:fs.readFileSync('prisma/schema.prisma','utf8').split(' ')[1]}))\"",
+    "start": "node server.js"
+  }
+}
