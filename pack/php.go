@@ -8,7 +8,7 @@ import (
 )
 
 var phpProvider = provider{
-	name:      "php",
+	name:      phpName,
 	manifests: []string{"index.php", "public/index.php"},
 	detect:    func(f *Facts) Role { return primaryIf(f.PHP != nil) },
 	plan:      planPHP,

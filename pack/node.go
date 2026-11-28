@@ -9,7 +9,7 @@ import (
 )
 
 var nodeProvider = provider{
-	name:      "node",
+	name:      nodeName,
 	manifests: []string{"package.json"},
 	detect: func(f *Facts) Role {
 		if f.Node == nil {

@@ -23,8 +23,22 @@ func primaryIf(detected bool) Role {
 	return 0
 }
 
+// Code names providers by these constants, so a typo fails to compile instead of matching nothing.
+type providerName string
+
+const (
+	nodeName   providerName = "node"
+	pythonName providerName = "python"
+	rubyName   providerName = "ruby"
+	phpName    providerName = "php"
+	dotnetName providerName = "dotnet"
+	rustName   providerName = "rust"
+	goName     providerName = "go"
+	staticName providerName = "static"
+)
+
 type provider struct {
-	name string
+	name providerName
 	// The files that make a provider detect an app, named in the errors when none of them exist.
 	manifests  []string
 	detect     func(*Facts) Role
@@ -42,7 +56,7 @@ var providers = []provider{goProvider, rustProvider, pythonProvider, rubyProvide
 
 func New(f *Facts, forceProvider string, today time.Time) (*Plan, error) {
 	f.today = today
-	roles := map[string]Role{}
+	roles := map[providerName]Role{}
 	for _, p := range providers {
 		roles[p.name] = p.detect(f)
 	}
@@ -58,7 +72,7 @@ func New(f *Facts, forceProvider string, today time.Time) (*Plan, error) {
 		return nil, err
 	}
 
-	plan := &Plan{Provider: primary.name}
+	plan := &Plan{Provider: string(primary.name)}
 	if plan.Context, err = buildContext(f, primary, roles); err != nil {
 		return nil, err
 	}
@@ -70,12 +84,12 @@ func New(f *Facts, forceProvider string, today time.Time) (*Plan, error) {
 		if err := f.problems[p.name]; err != nil {
 			return nil, err
 		}
-		name := "assets-" + p.name
+		name := "assets-" + string(p.name)
 		s, err := p.assetStage(f, name)
 		if err != nil {
 			return nil, err
 		}
-		plan.Assets = append(plan.Assets, p.name)
+		plan.Assets = append(plan.Assets, string(p.name))
 		plan.Stages = append(plan.Stages, s)
 		assetNames = append(assetNames, name)
 	}
@@ -94,18 +108,18 @@ func New(f *Facts, forceProvider string, today time.Time) (*Plan, error) {
 }
 
 // The build context is the workspace root when the app is a workspace member.
-func buildContext(f *Facts, primary provider, roles map[string]Role) (string, error) {
+func buildContext(f *Facts, primary provider, roles map[providerName]Role) (string, error) {
 	if f.Workspace != nil {
-		if primary.name != "node" {
+		if primary.name != nodeName {
 			return "", fmt.Errorf("%s is in the JS workspace at %s, but builds as %s; workspaces only support node apps", f.Dir, f.Workspace.Root, primary.name)
 		}
 		return f.Workspace.Root, nil
 	}
 	if ws := f.UvWorkspace; ws != nil {
-		if primary.name != "python" {
+		if primary.name != pythonName {
 			return "", fmt.Errorf("%s is in the uv workspace at %s, but builds as %s", f.Dir, ws.Root, primary.name)
 		}
-		if roles["node"]&Assets != 0 {
+		if roles[nodeName]&Assets != 0 {
 			return "", fmt.Errorf("%s builds Node assets, which terril doesn't support inside a uv workspace yet", f.Dir)
 		}
 		return ws.Root, nil
@@ -116,7 +130,7 @@ func buildContext(f *Facts, primary provider, roles map[string]Role) (string, er
 func endOfLifeWarnings(f *Facts, primary provider, assets []string) ([]Warning, error) {
 	var warnings []Warning
 	for _, p := range providers {
-		if p.runtime == nil || p.name != primary.name && !slices.Contains(assets, p.name) {
+		if p.runtime == nil || p.name != primary.name && !slices.Contains(assets, string(p.name)) {
 			continue
 		}
 		v, err := p.runtime.version(f)
@@ -156,10 +170,10 @@ func (f *Facts) needsDebianRuntime() bool {
 	return f.Start != "" || len(f.Config.Packages) > 0
 }
 
-func pickPrimary(roles map[string]Role, force string) (provider, error) {
+func pickPrimary(roles map[providerName]Role, force string) (provider, error) {
 	if force != "" {
 		for _, p := range providers {
-			if p.name == force {
+			if string(p.name) == force {
 				if roles[p.name] == 0 {
 					return provider{}, fmt.Errorf("no %s found; can't build this app as %s", orList(p.manifests), p.name)
 				}
@@ -190,7 +204,7 @@ func pickPrimary(roles map[string]Role, force string) (provider, error) {
 	}
 	var names []string
 	for _, p := range candidates {
-		names = append(names, p.name)
+		names = append(names, string(p.name))
 	}
 	if len(names) == 2 {
 		return provider{}, fmt.Errorf("both %s can run this app; pick one with --provider %s",
@@ -210,12 +224,12 @@ func orList(items []string) string {
 func providerNames() []string {
 	var names []string
 	for _, p := range providers {
-		names = append(names, p.name)
+		names = append(names, string(p.name))
 	}
 	return names
 }
 
-func withRole(roles map[string]Role, r Role) []provider {
+func withRole(roles map[providerName]Role, r Role) []provider {
 	var ps []provider
 	for _, p := range providers {
 		if roles[p.name]&r != 0 {

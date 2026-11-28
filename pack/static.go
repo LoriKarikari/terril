@@ -7,7 +7,7 @@ import (
 )
 
 var staticProvider = provider{
-	name:      "static",
+	name:      staticName,
 	manifests: []string{"index.html"},
 	detect: func(f *Facts) Role {
 		if f.Has("index.html") {

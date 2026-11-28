@@ -9,7 +9,7 @@ import (
 )
 
 var goProvider = provider{
-	name:      "go",
+	name:      goName,
 	manifests: []string{"go.mod"},
 	detect:    func(f *Facts) Role { return primaryIf(f.Go != nil) },
 	plan:      planGo,

@@ -3,7 +3,7 @@ package pack
 import "slices"
 
 var rustProvider = provider{
-	name:      "rust",
+	name:      rustName,
 	manifests: []string{"Cargo.toml"},
 	detect:    func(f *Facts) Role { return primaryIf(f.Rust != nil) },
 	plan:      planRust,

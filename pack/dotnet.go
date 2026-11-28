@@ -8,7 +8,7 @@ import (
 )
 
 var dotnetProvider = provider{
-	name:      "dotnet",
+	name:      dotnetName,
 	manifests: []string{"*.csproj"},
 	detect:    func(f *Facts) Role { return primaryIf(f.DotNet != nil) },
 	plan:      planDotNet,

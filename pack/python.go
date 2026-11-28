@@ -7,7 +7,7 @@ import (
 )
 
 var pythonProvider = provider{
-	name:      "python",
+	name:      pythonName,
 	manifests: []string{"requirements.txt", "pyproject.toml"},
 	detect:    func(f *Facts) Role { return primaryIf(f.Python != nil) },
 	plan:      planPython,

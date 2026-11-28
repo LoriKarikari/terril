@@ -6,7 +6,7 @@ import (
 )
 
 var rubyProvider = provider{
-	name:      "ruby",
+	name:      rubyName,
 	manifests: []string{"Gemfile"},
 	detect:    func(f *Facts) Role { return primaryIf(f.Ruby != nil) },
 	plan:      planRuby,

@@ -40,16 +40,16 @@ type Facts struct {
 	Start string
 	// Why a provider can't build this app, keyed by provider name. Only the provider that builds
 	// fails on it, so a fastlane Gemfile.lock doesn't stop a Node app.
-	problems map[string]error
+	problems map[providerName]error
 	// The first file that exists but couldn't be read.
 	readErr error
 	// New sets the day to check end-of-life dates against.
 	today time.Time
 }
 
-func (f *Facts) cantBuild(provider string, err error) {
+func (f *Facts) cantBuild(provider providerName, err error) {
 	if f.problems == nil {
-		f.problems = map[string]error{}
+		f.problems = map[providerName]error{}
 	}
 	f.problems[provider] = err
 }
@@ -154,10 +154,10 @@ func (f *Facts) readAll() error {
 	}
 	if ws := f.UvWorkspace; ws != nil {
 		if !fileExists(filepath.Join(ws.Root, "uv.lock")) {
-			f.cantBuild("python", fmt.Errorf("the uv workspace at %s has no uv.lock; run uv lock there", ws.Root))
+			f.cantBuild(pythonName, fmt.Errorf("the uv workspace at %s has no uv.lock; run uv lock there", ws.Root))
 		}
 		if f.Python.Name == "" {
-			f.cantBuild("python", fmt.Errorf("%s/pyproject.toml has no project name, which uv needs to select it", ws.App))
+			f.cantBuild(pythonName, fmt.Errorf("%s/pyproject.toml has no project name, which uv needs to select it", ws.App))
 		}
 		f.Python.Manager = PythonUv
 		if v := f.firstLine(ws.Root, ".python-version"); v != "" && !f.Has(".python-version") {
@@ -298,7 +298,7 @@ func readNodeManager(f *Facts, n *Node) error {
 		lockfiles = append(lockfiles, l.file)
 	}
 	if len(lockfiles) > 1 {
-		f.cantBuild("node", fmt.Errorf("several lockfiles (%s), so terril can't tell which package manager the app uses; delete the ones it doesn't use", strings.Join(lockfiles, ", ")))
+		f.cantBuild(nodeName, fmt.Errorf("several lockfiles (%s), so terril can't tell which package manager the app uses; delete the ones it doesn't use", strings.Join(lockfiles, ", ")))
 	}
 	pm := n.Package.PackageManager
 	if pm == "" && f.Workspace != nil {
@@ -315,9 +315,9 @@ func readNodeManager(f *Facts, n *Node) error {
 		name, version, _ := strings.Cut(strings.SplitN(pm, "+", 2)[0], "@")
 		switch {
 		case n.Manager != "" && NodeManager(name) != n.Manager:
-			f.cantBuild("node", fmt.Errorf("packageManager is %s, but the lockfile is %s; keep the lockfile of the manager the app uses", pm, n.Lockfile))
+			f.cantBuild(nodeName, fmt.Errorf("packageManager is %s, but the lockfile is %s; keep the lockfile of the manager the app uses", pm, n.Lockfile))
 		case !slices.Contains([]NodeManager{NodeNPM, NodePNPM, NodeYarn, NodeBun}, NodeManager(name)):
-			f.cantBuild("node", fmt.Errorf("%s isn't supported yet; use npm, pnpm, yarn or bun", name))
+			f.cantBuild(nodeName, fmt.Errorf("%s isn't supported yet; use npm, pnpm, yarn or bun", name))
 		default:
 			n.Manager, n.ManagerVersion = NodeManager(name), version
 		}
@@ -828,7 +828,7 @@ func readRuby(f *Facts) (*Ruby, error) {
 	}
 	lock, ok := f.read("Gemfile.lock")
 	if !ok {
-		f.cantBuild("ruby", errors.New("no Gemfile.lock next to the Gemfile; run bundle lock and commit it"))
+		f.cantBuild(rubyName, errors.New("no Gemfile.lock next to the Gemfile; run bundle lock and commit it"))
 		return &Ruby{}, nil
 	}
 	parsed := parseGemfileLock(lock)
@@ -836,9 +836,9 @@ func readRuby(f *Facts) (*Ruby, error) {
 	platforms := parsed.fields("PLATFORMS")
 	switch {
 	case len(platforms) == 0:
-		f.cantBuild("ruby", errors.New("the Gemfile.lock lists no platforms; run bundle lock --add-platform x86_64-linux aarch64-linux"))
+		f.cantBuild(rubyName, errors.New("the Gemfile.lock lists no platforms; run bundle lock --add-platform x86_64-linux aarch64-linux"))
 	case !slices.ContainsFunc(platforms, func(p string) bool { return p == "ruby" || strings.Contains(p, "-linux") }):
-		f.cantBuild("ruby", fmt.Errorf("the Gemfile.lock only lists %s; run bundle lock --add-platform x86_64-linux aarch64-linux",
+		f.cantBuild(rubyName, fmt.Errorf("the Gemfile.lock only lists %s; run bundle lock --add-platform x86_64-linux aarch64-linux",
 			strings.Join(platforms, ", ")))
 	}
 	if v := f.firstLine(f.Dir, ".ruby-version"); v != "" {
@@ -869,7 +869,7 @@ func readPHP(f *Facts) (*PHP, error) {
 		p.DocRoot = "public"
 	case f.Has("index.php"):
 	case p.Composer:
-		f.cantBuild("php", errors.New("composer.json found, but no index.php in public/ or the app root"))
+		f.cantBuild(phpName, errors.New("composer.json found, but no index.php in public/ or the app root"))
 		return p, nil
 	default:
 		return nil, nil
@@ -879,7 +879,7 @@ func readPHP(f *Facts) (*PHP, error) {
 	}
 	lock, ok := f.read("composer.lock")
 	if !ok {
-		f.cantBuild("php", errors.New("composer.json has no composer.lock; run composer update and commit it"))
+		f.cantBuild(phpName, errors.New("composer.json has no composer.lock; run composer update and commit it"))
 		return p, nil
 	}
 	var doc struct {
@@ -955,19 +955,19 @@ func readDotNet(f *Facts) (*DotNet, error) {
 	var project string
 	switch {
 	case len(atRoot) > 1:
-		f.cantBuild("dotnet", fmt.Errorf("several .NET projects at the app root (%s); keep one", strings.Join(atRoot, ", ")))
+		f.cantBuild(dotnetName, fmt.Errorf("several .NET projects at the app root (%s); keep one", strings.Join(atRoot, ", ")))
 		return &DotNet{}, nil
 	case len(atRoot) == 1:
 		project = atRoot[0]
 	case len(web) == 1:
 		project = web[0]
 	case len(web) > 1:
-		f.cantBuild("dotnet", fmt.Errorf("several .NET web projects (%s); point terril at the folder of the one to build", strings.Join(web, ", ")))
+		f.cantBuild(dotnetName, fmt.Errorf("several .NET web projects (%s); point terril at the folder of the one to build", strings.Join(web, ", ")))
 		return &DotNet{}, nil
 	case len(projects) == 1:
 		project = projects[0]
 	default:
-		f.cantBuild("dotnet", fmt.Errorf("several .NET projects (%s); point terril at the folder of the one to build", strings.Join(projects, ", ")))
+		f.cantBuild(dotnetName, fmt.Errorf("several .NET projects (%s); point terril at the folder of the one to build", strings.Join(projects, ", ")))
 		return &DotNet{}, nil
 	}
 
@@ -1055,7 +1055,7 @@ func readRust(f *Facts) (*Rust, error) {
 		return nil, fmt.Errorf("%s: %w", filepath.Join(f.Dir, "Cargo.toml"), err)
 	}
 	if !f.Has("Cargo.lock") {
-		f.cantBuild("rust", errors.New("no Cargo.lock next to Cargo.toml; run cargo generate-lockfile and commit it"))
+		f.cantBuild(rustName, errors.New("no Cargo.lock next to Cargo.toml; run cargo generate-lockfile and commit it"))
 		return &Rust{}, nil
 	}
 	if manifest.Package != nil && manifest.Package.DefaultRun != "" {
@@ -1118,7 +1118,7 @@ func readRust(f *Facts) (*Rust, error) {
 	}
 	switch len(bins) {
 	case 0:
-		f.cantBuild("rust", errors.New("no Rust binary: add src/main.rs or a [[bin]] to Cargo.toml"))
+		f.cantBuild(rustName, errors.New("no Rust binary: add src/main.rs or a [[bin]] to Cargo.toml"))
 		return &Rust{}, nil
 	case 1:
 		return &Rust{Package: bins[0].pkg, Bin: bins[0].name, Toolchain: rustToolchain(f)}, nil
@@ -1133,18 +1133,18 @@ func readRust(f *Facts) (*Rust, error) {
 			names = append(names, b.pkg+"/"+b.name)
 		}
 		slices.Sort(names)
-		f.cantBuild("rust", fmt.Errorf("several Rust binaries (%s); set default-run in the [package] of the one to build", strings.Join(names, ", ")))
+		f.cantBuild(rustName, fmt.Errorf("several Rust binaries (%s); set default-run in the [package] of the one to build", strings.Join(names, ", ")))
 		return &Rust{}, nil
 	}
 	slices.Sort(names)
-	f.cantBuild("rust", fmt.Errorf("several Rust binaries (%s); set default-run in Cargo.toml", strings.Join(names, ", ")))
+	f.cantBuild(rustName, fmt.Errorf("several Rust binaries (%s); set default-run in Cargo.toml", strings.Join(names, ", ")))
 	return &Rust{}, nil
 }
 
 func rustToolchain(f *Facts) string {
 	switch {
 	case f.Has("rust-toolchain.toml") && f.Has("rust-toolchain"):
-		f.cantBuild("rust", errors.New("rust-toolchain and rust-toolchain.toml are both here; keep one"))
+		f.cantBuild(rustName, errors.New("rust-toolchain and rust-toolchain.toml are both here; keep one"))
 		return ""
 	case f.Has("rust-toolchain.toml"):
 		return "rust-toolchain.toml"
