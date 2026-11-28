@@ -1,6 +1,7 @@
 package pack
 
 import (
+	"cmp"
 	"encoding/json"
 	"encoding/xml"
 	"errors"
@@ -45,6 +46,8 @@ type Facts struct {
 	readErr error
 	// New sets the day to check end-of-life dates against.
 	today time.Time
+	// Versions from .tool-versions or mise.toml, keyed by node, python and ruby.
+	tools map[string]string
 }
 
 func (f *Facts) cantBuild(provider providerName, err error) {
@@ -121,9 +124,57 @@ func Read(dir string) (*Facts, error) {
 	return f, nil
 }
 
+// readTools reads the versions that asdf and mise install. A language's own version file, such as
+// .nvmrc, wins over them, and mise.toml wins over .tool-versions, as it does in mise.
+func readTools(f *Facts) (map[string]string, error) {
+	tools := map[string]string{}
+	aliases := map[string]string{"nodejs": "node", "node": "node", "python": "python", "ruby": "ruby"}
+	if s, ok := f.read(".tool-versions"); ok {
+		for _, line := range strings.Split(s, "\n") {
+			line, _, _ = strings.Cut(line, "#")
+			// A line can list fallback versions after the first.
+			if fields := strings.Fields(line); len(fields) > 1 && aliases[fields[0]] != "" {
+				tools[aliases[fields[0]]] = fields[1]
+			}
+		}
+	}
+	for _, name := range []string{"mise.toml", ".mise.toml"} {
+		s, ok := f.read(name)
+		if !ok {
+			continue
+		}
+		var doc struct {
+			Tools map[string]any `toml:"tools"`
+		}
+		if _, err := toml.Decode(s, &doc); err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		for tool, v := range doc.Tools {
+			// A tool is "22", a list of versions, or a table with a version key.
+			switch v := v.(type) {
+			case []any:
+				if len(v) > 0 {
+					v0, _ := v[0].(string)
+					tools[aliases[tool]] = v0
+				}
+			case map[string]any:
+				tools[aliases[tool]], _ = v["version"].(string)
+			default:
+				tools[aliases[tool]], _ = v.(string)
+			}
+		}
+		delete(tools, "")
+		break
+	}
+	return tools, nil
+}
+
 func (f *Facts) readAll() error {
 	dir := f.Dir
 	var err error
+	if f.tools, err = readTools(f); err != nil {
+		return err
+	}
 	if f.Has("package.json") {
 		if f.Workspace, err = findWorkspace(dir); err != nil {
 			return err
@@ -160,7 +211,7 @@ func (f *Facts) readAll() error {
 			f.cantBuild(pythonName, fmt.Errorf("%s/pyproject.toml has no project name, which uv needs to select it", ws.App))
 		}
 		f.Python.Manager = PythonUv
-		if v := f.firstLine(ws.Root, ".python-version"); v != "" && !f.Has(".python-version") {
+		if v := f.firstLine(ws.Root, ".python-version"); v != "" && !f.Has(".python-version") && f.tools["python"] == "" {
 			f.Python.Version = v
 		}
 	}
@@ -266,7 +317,7 @@ func readNode(f *Facts) (*Node, error) {
 			return nil, err
 		}
 	}
-	n.Version = strings.TrimPrefix(f.firstLine(f.Dir, ".nvmrc", ".node-version"), "v")
+	n.Version = strings.TrimPrefix(cmp.Or(f.firstLine(f.Dir, ".nvmrc", ".node-version"), f.tools["node"]), "v")
 	if n.Version == "" && f.Workspace != nil {
 		n.Version = strings.TrimPrefix(f.firstLine(f.Workspace.Root, ".nvmrc", ".node-version"), "v")
 	}
@@ -662,7 +713,7 @@ func readPython(f *Facts) (*Python, error) {
 	case f.Has("poetry.lock"):
 		py.Manager = PythonPoetry
 	}
-	if v := f.firstLine(f.Dir, ".python-version"); v != "" {
+	if v := cmp.Or(f.firstLine(f.Dir, ".python-version"), f.tools["python"]); v != "" {
 		py.Version = v
 	}
 	for _, file := range []string{"main.py", "app.py", "wsgi.py"} {
@@ -867,7 +918,7 @@ func readRuby(f *Facts) (*Ruby, error) {
 		f.cantBuild(rubyName, fmt.Errorf("the Gemfile.lock only lists %s; run bundle lock --add-platform x86_64-linux aarch64-linux",
 			strings.Join(platforms, ", ")))
 	}
-	if v := f.firstLine(f.Dir, ".ruby-version"); v != "" {
+	if v := cmp.Or(f.firstLine(f.Dir, ".ruby-version"), f.tools["ruby"]); v != "" {
 		r.Version = rubyVersionNumber.FindString(v)
 	} else if v := parsed.fields("RUBY VERSION"); len(v) > 1 {
 		r.Version = rubyVersionNumber.FindString(v[1])
