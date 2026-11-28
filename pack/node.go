@@ -68,6 +68,14 @@ const corepackVersion = "0.36.0"
 // pin: datasource=npm depName=pnpm
 const pnpmVersion = "12.23.0"
 
+// The newest pnpm 8 and 7, for lockfileVersion 6.0 and 5.4 lockfiles.
+//
+// pin: datasource=npm depName=pnpm major=8
+const pnpm8Version = "8.15.9"
+
+// pin: datasource=npm depName=pnpm major=7
+const pnpm7Version = "7.33.7"
+
 // pin: datasource=npm depName=bun
 const bunDefaultVersion = "1.4.5"
 

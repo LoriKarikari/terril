@@ -325,6 +325,26 @@ func readNodeManager(f *Facts, n *Node) error {
 	if n.Manager == "" {
 		n.Manager = NodeNPM
 	}
+	if n.Manager == NodePNPM && n.ManagerVersion == "" {
+		lock, _ := f.rootRead("pnpm-lock.yaml")
+		var doc struct {
+			LockfileVersion string `yaml:"lockfileVersion"`
+		}
+		if err := yaml.Unmarshal([]byte(lock), &doc); err != nil {
+			return fmt.Errorf("%s: %w", filepath.Join(f.root(), "pnpm-lock.yaml"), err)
+		}
+		// pnpm 9 and later write lockfileVersion 9.0, which the newest pnpm reads. Older lockfiles
+		// need the pnpm major that wrote them.
+		switch doc.LockfileVersion {
+		case "", "9.0":
+		case "6.0":
+			n.ManagerVersion = pnpm8Version
+		case "5.4":
+			n.ManagerVersion = pnpm7Version
+		default:
+			f.cantBuild(nodeName, fmt.Errorf("pnpm-lock.yaml has lockfileVersion %s, which terril has no pnpm for; set packageManager in package.json to the pnpm that wrote it, or update the lockfile with pnpm 9 or later", doc.LockfileVersion))
+		}
+	}
 	if n.Manager == NodeYarn {
 		lock, _ := f.rootRead("yarn.lock")
 		major, _, _ := strings.Cut(n.ManagerVersion, ".")

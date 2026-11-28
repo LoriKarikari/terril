@@ -59,7 +59,13 @@ latest() {
     go) curl -fsS "https://proxy.golang.org/$name/@latest" | jq -r .Version ;;
     docker) docker_tags "$name" | newest "$current" ;;
     pypi) curl -fsS "https://pypi.org/pypi/$name/json" | jq -r .info.version ;;
-    npm) curl -fsS "https://registry.npmjs.org/$name/latest" | jq -r .version ;;
+    npm)
+        if [[ -n $major ]]; then
+            curl -fsS "https://registry.npmjs.org/$name" | jq -r '.versions | keys[]' | grep -E "^$major\.[0-9]+\.[0-9]+\$" | sort -V | tail -1
+        else
+            curl -fsS "https://registry.npmjs.org/$name/latest" | jq -r .version
+        fi
+        ;;
     github-releases) releases "$name" "$which" ;;
     *) fail "unknown datasource=$source" ;;
     esac
@@ -81,6 +87,8 @@ while IFS= read -r hit; do
     source=$(grep -oP 'datasource=\K\S+' <<<"$marker") || fail "$file:$line: the pin has no datasource="
     name=$(grep -oP 'depName=\K\S+' <<<"$marker") || fail "$file:$line: the pin has no depName="
     which=$(grep -oP 'release=\K\S+' <<<"$marker" || echo latest)
+    # major=N looks up the newest release of that major, for pins that must stay on an old one.
+    major=$(grep -oP 'major=\K[0-9]+' <<<"$marker" || true)
     if [[ $source == github-release-attachments ]]; then
         release=$(grep -oP 'digestVersion=\K\S+' <<<"$marker") || fail "$file:$line: the pin has no digestVersion="
         version=$(grep -h -A1 -E "pin: datasource=github-releases depName=$name( |\$)" pack/*.go | grep -oP 'const \w+ = "\K[^"]+') ||
