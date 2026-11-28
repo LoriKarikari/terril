@@ -10,7 +10,7 @@ Thanks for wanting to help. terril takes no pull requests. The maintainer writes
 - **Package managers and frameworks.** Support for one that a language already almost handles, such as a new lockfile or a framework's start command.
 - **Docs fixes.** Something is unclear, outdated or wrong.
 - **Small improvements.** A clearer error, a smaller image or a faster build.
-- **New languages and contract changes.** A new language means a new provider and long-term upkeep. A change to CLI flags, `terril.toml` keys, or how terril detects an app affects every user. Describe the apps you want to build and why.
+- **New languages and contract changes.** A new language means a new provider and long-term upkeep. A change to the contract affects every user. The contract is the CLI flags, the `terril.toml` keys, their error messages, and how terril detects an app. Describe the apps you want to build and why.
 
 ### Usually declined
 
@@ -41,7 +41,7 @@ feat(config)!: rename packages to apt-packages
 
 ## Testing
 
-You don't need to run the tests to open an issue, but a failing test app is the best reproduction you can give. terril has one kind of test. `e2e/e2e_test.go` builds every app in `e2e/testdata/` with the terril CLI, starts it, and checks its HTTP response. You need Docker and [dive](https://github.com/wagoodman/dive).
+You don't need to run the tests to open an issue, but a failing test app is the best reproduction you can give. `e2e/e2e_test.go` builds every app in `e2e/testdata/` with the terril CLI, starts it, and checks its HTTP response. `e2e/mirror_test.go` builds three of them from the ECR Public mirror of Docker's official images. You need Docker and [dive](https://github.com/wagoodman/dive).
 
 Run every app, or only some:
 
@@ -50,9 +50,9 @@ just test
 just test python-flask node-pnpm
 ```
 
-The run prints a table and writes it to `e2e/results.tsv`, with each image's size on disk, its compressed pull size, dive's efficiency and wasted bytes, and its user. A test fails if the image runs as root, or if dive's efficiency score is below 95%, which means files are duplicated or deleted across layers. Build logs go to `e2e/logs/`.
+The run prints a table and writes it to `e2e/results.tsv`, with each image's size on disk, the size of its `docker save` tar, dive's efficiency and wasted bytes, and its user. A test fails if the image runs as root, or if dive's efficiency score is below 95%, which means files are duplicated or deleted across layers. Build logs go to `e2e/logs/`.
 
-Apps build four at a time. Each test removes its images when it ends, even when it fails, and the run trims Docker's build cache to 10 GB at the end. Pass `-keep` to `go test` to keep the images.
+Apps build four at a time. The run removes the images when every test is done, and trims Docker's build cache to 10 GB at the end. Pass `-keep` to `go test` to keep the images.
 
 ### Add a test app
 
@@ -70,6 +70,9 @@ A test app can also have these files:
 - `args` holds the arguments for terril instead of `build -t <image> DIR`, with `DIR` for the copied app. The test checks only terril's output against `expect` or `expect-error`, so use it for the CLI itself.
 - `unreadable` lists files that the test makes unreadable before the build.
 - `absent-files` lists paths that must not be in the image, such as `srv/.env`.
+- `plan-absent` lists text that must not be in the output of `terril plan`, such as a build step the image doesn't need.
+- `context-excludes` lists the paths the plan must leave out of the build context, in order.
+- `content-encoding` names an encoding, such as `zstd`, that the app must answer with when the client accepts it.
 - `run-env` holds `KEY=VALUE` lines that the test passes to `docker run -e`, for values a platform sets at runtime, such as secrets.
 - `build-env` holds `KEY=VALUE` lines that the test passes with `--env`. It builds once with other values first, so a cached build fails the test. A line that starts with `secret ` must not appear anywhere in the image. Add `build-env` to the app's `.dockerignore`. No `--env` value may appear in the image's history or config.
 
@@ -95,11 +98,11 @@ Agents should follow `AI_CONTRIBUTING.md`, which walks through each step.
 
 ## Bug reports
 
-Open an issue with the bug report form. It asks for the terril commit, the command you ran, the output of `terril plan`, and what you expected.
+Open an issue with the bug report form. It asks for the output of `terril version`, the command you ran, the output of `terril plan`, and what you expected.
 
 ## Security
 
-Don't open a public issue for a security problem. Report it privately through GitHub's private vulnerability reporting on this repository, with the terril commit and steps to reproduce.
+Don't open a public issue for a security problem. Report it privately through GitHub's private vulnerability reporting on this repository, with the output of `terril version` and steps to reproduce.
 
 ## License
 

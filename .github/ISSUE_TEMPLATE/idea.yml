@@ -22,4 +22,4 @@ body:
     attributes:
       label: Contract
       options:
-        - label: This would change CLI flags or `terril.toml`.
+        - label: This would change the contract in CONTRIBUTING.md.

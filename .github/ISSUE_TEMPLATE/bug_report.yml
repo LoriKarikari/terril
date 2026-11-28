@@ -12,8 +12,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: terril commit
-      description: The output of `git rev-parse --short HEAD` in your terril checkout.
+      label: terril version
+      description: The output of `terril version`.
     validations:
       required: true
   - type: dropdown
@@ -23,6 +23,10 @@ body:
       options:
         - Node
         - Python
+        - Ruby
+        - PHP
+        - .NET
+        - Rust
         - Go
         - Static site
         - Several, or not detected

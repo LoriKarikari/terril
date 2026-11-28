@@ -15,7 +15,7 @@ Read the "What's welcome" section of `CONTRIBUTING.md` and place the change in o
 
 ### 2. Reproduce the problem with the real binary
 
-Build terril and run it on an app that shows the problem. Save the exact commands, the output of `terril plan`, the build log, and what the container does when it runs.
+Build terril with `just build` and run `bin/terril` on an app that shows the problem. Save the exact commands, the output of `terril plan`, the build log, and what the container does when it runs.
 
 A guess from reading the code isn't a reproduction.
 
@@ -31,4 +31,4 @@ Trace the problem back to the code that produced it. Explain why it happens, not
 
 Use the issue form in `.github/ISSUE_TEMPLATE/` that fits. Put in the commands and output from step 2 and the cause from step 3. If you built a test app in `e2e/testdata/` that fails, paste it and the `just test <app>` result. Show the whole issue to your human before submitting. They own the submission.
 
-**Done when** every field of the form holds real output, and your human has read it.
+**Done when** every field of the bug report form holds real output, or the idea form names a real app, and your human has read it.

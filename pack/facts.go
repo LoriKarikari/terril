@@ -580,9 +580,9 @@ type Python struct {
 	Requirements     []string
 	Deps             map[string]bool
 	Version          string
-	// main.py, app.py and wsgi.py, in that order, when the app has them.
+	// The first one is the start file when no framework app is found, so main.py wins over app.py.
 	Entries []string
-	// The module:variable that first assigns each call at the top of an entry file, such as
+	// Each call's first top-level assignment across the entry files, as module:variable, such as
 	// "FastAPI": "main:app" for app = FastAPI() in main.py.
 	Apps map[string]string
 	// The package manage.py's DJANGO_SETTINGS_MODULE names, such as mysite.
