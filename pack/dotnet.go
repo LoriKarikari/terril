@@ -114,7 +114,7 @@ func planDotNet(f *Facts, assets []string) ([]Stage, Runtime, error) {
 		From: from,
 		Copies: []Copy{
 			{From: fromStage("port-hook"), Src: []string{"/out/TerrilPort.dll"}, Dst: "/terril/TerrilPort.dll", RootOwned: true},
-			{From: fromStage(buildStage), Src: []string{"/out/"}, Dst: "/app/"},
+			{From: fromStage(buildStage), Src: []string{"/out/"}, Dst: "/app/", RootOwned: true},
 		},
 		Env: []Env{{"DOTNET_STARTUP_HOOKS", "/terril/TerrilPort.dll"}},
 		Cmd: cmd,

@@ -77,7 +77,7 @@ func planGo(f *Facts, assets []string) ([]Stage, Runtime, error) {
 	}
 	return []Stage{{Name: buildStage, From: fromImage(image), Steps: steps}}, Runtime{
 		From:   base,
-		Copies: []Copy{{From: fromStage(buildStage), Src: []string{"/out/app"}, Dst: "/app/app"}},
+		Copies: []Copy{{From: fromStage(buildStage), Src: []string{"/out/app"}, Dst: "/app/app", RootOwned: true}},
 		Cmd:    Cmd{"/app/app"},
 	}, nil
 }

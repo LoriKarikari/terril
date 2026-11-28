@@ -71,7 +71,7 @@ func planRust(f *Facts, assets []string) ([]Stage, Runtime, error) {
 	}
 	return append(stages, Stage{Name: buildStage, From: fromStage("cargo-chef"), Steps: steps}), Runtime{
 		From:   from,
-		Copies: []Copy{{From: fromStage(buildStage), Src: []string{"/out-app"}, Dst: "/app/app"}},
+		Copies: []Copy{{From: fromStage(buildStage), Src: []string{"/out-app"}, Dst: "/app/app", RootOwned: true}},
 		Cmd:    Cmd{"/app/app"},
 	}, nil
 }
