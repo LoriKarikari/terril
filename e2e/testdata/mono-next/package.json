@@ -1,0 +1,1 @@
+{ "name": "mono-next", "private": true, "workspaces": ["apps/*", "packages/*"] }

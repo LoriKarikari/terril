@@ -442,9 +442,16 @@ func planNode(f *Facts, _ []string) ([]Stage, Runtime, error) {
 
 func nodeWorkdir(f *Facts, rt Runtime) Runtime {
 	if f.Workspace != nil {
-		rt.Workdir = "/app/" + f.Workspace.App
+		rt.Workdir = nodeAppDir(f)
 	}
 	return rt
+}
+
+func nodeAppDir(f *Facts) string {
+	if f.Workspace != nil {
+		return path.Join("/app", f.Workspace.App)
+	}
+	return "/app"
 }
 
 func nodeFrameworkPlan(f *Facts, fw *nodeFramework) ([]Stage, Runtime, error) {
@@ -464,7 +471,7 @@ func nodeFrameworkPlan(f *Facts, fw *nodeFramework) ([]Stage, Runtime, error) {
 		}
 		rt.Cmd[0] = "/nodejs/bin/node"
 	}
-	return []Stage{build}, rt, nil
+	return []Stage{build}, nodeWorkdir(f, rt), nil
 }
 
 // A Node framework whose build output runs without node_modules.
@@ -484,13 +491,16 @@ var nodeFrameworks = []nodeFramework{
 		starts: []string{"", "next start"},
 		// Undocumented, but the same as output: "standalone" in next.config.
 		buildEnv: []Env{{"NEXT_PRIVATE_STANDALONE", "true"}},
+		// In a workspace, Next traces from the workspace root, so standalone/ holds the app's folder
+		// with node_modules beside it.
 		copies: func(f *Facts) []Copy {
+			app := nodeAppDir(f)
 			copies := []Copy{
-				{From: fromStage(buildStage), Src: []string{"/app/.next/standalone/"}, Dst: "/app/", Exclude: nodeModulesExcludes(f)},
-				{From: fromStage(buildStage), Src: []string{"/app/.next/static/"}, Dst: "/app/.next/static/"},
+				{From: fromStage(buildStage), Src: []string{path.Join(app, ".next/standalone") + "/"}, Dst: "/app/", Exclude: nodeModulesExcludes(f)},
+				{From: fromStage(buildStage), Src: []string{path.Join(app, ".next/static") + "/"}, Dst: path.Join(app, ".next/static") + "/"},
 			}
 			if f.Has("public") {
-				copies = append(copies, Copy{From: fromStage(buildStage), Src: []string{"/app/public/"}, Dst: "/app/public/"})
+				copies = append(copies, Copy{From: fromStage(buildStage), Src: []string{path.Join(app, "public") + "/"}, Dst: path.Join(app, "public") + "/"})
 			}
 			return copies
 		},
@@ -502,7 +512,8 @@ var nodeFrameworks = []nodeFramework{
 		dep:    "nuxt",
 		starts: []string{"", "node .output/server/index.mjs"},
 		copies: func(f *Facts) []Copy {
-			return []Copy{{From: fromStage(buildStage), Src: []string{"/app/.output/"}, Dst: "/app/.output/", Exclude: nodeModulesExcludes(f)}}
+			out := path.Join(nodeAppDir(f), ".output") + "/"
+			return []Copy{{From: fromStage(buildStage), Src: []string{out}, Dst: out, Exclude: nodeModulesExcludes(f)}}
 		},
 		nodeArgs: []string{".output/server/index.mjs"},
 	},
@@ -510,7 +521,7 @@ var nodeFrameworks = []nodeFramework{
 
 func nodeFrameworkFor(f *Facts) *nodeFramework {
 	n := f.Node
-	if f.Workspace != nil || n.PnP || n.Manager == NodeBun || f.Start != "" {
+	if n.PnP || n.Manager == NodeBun || f.Start != "" {
 		return nil
 	}
 	for i, fw := range nodeFrameworks {

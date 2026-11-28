@@ -1,0 +1,1 @@
+{ "name": "mono-nuxt", "private": true, "workspaces": ["apps/*"] }
