@@ -733,19 +733,23 @@ var (
 	includeRe            = regexp.MustCompile(`^(-r|--requirement|-c|--constraint)[\s=]*(\S+)$`)
 )
 
-// findUvWorkspace walks up from an app to the uv workspace that lists it, stopping at the repo root.
+// findUvWorkspace finds the uv workspace that lists an app, or that the app's own pyproject.toml
+// declares, stopping at the repo root.
 func findUvWorkspace(dir string) (*Workspace, error) {
 	app, err := filepath.Abs(dir)
 	if err != nil {
 		return nil, err
 	}
-	for _, parent := range parentsInRepo(app) {
+	for _, parent := range append([]string{app}, parentsInRepo(app)...) {
 		b, err := os.ReadFile(filepath.Join(parent, "pyproject.toml"))
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return nil, err
 		}
 		if err == nil {
 			var doc struct {
+				Project struct {
+					Name string `toml:"name"`
+				} `toml:"project"`
 				Tool struct {
 					Uv struct {
 						Workspace struct {
@@ -764,7 +768,9 @@ func findUvWorkspace(dir string) (*Workspace, error) {
 			}
 			rel, _ := filepath.Rel(parent, app)
 			rel = filepath.ToSlash(rel)
-			if inWorkspace(ws.Members, rel) && !inWorkspace(ws.Exclude, rel) {
+			// A virtual root has no project for uv sync --package to select, so it builds as a plain app.
+			root := parent == app && len(ws.Members) > 0 && doc.Project.Name != ""
+			if root || inWorkspace(ws.Members, rel) && !inWorkspace(ws.Exclude, rel) {
 				dirs, err := uvMemberDirs(parent, ws.Members, ws.Exclude)
 				return &Workspace{Root: parent, App: rel, Dirs: dirs}, err
 			}

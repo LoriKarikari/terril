@@ -3,6 +3,7 @@ package pack
 import (
 	"errors"
 	"fmt"
+	"path"
 	"strings"
 )
 
@@ -116,7 +117,7 @@ func planPython(f *Facts, assets []string) ([]Stage, Runtime, error) {
 		rt.Env = append(rt.Env, Env{"SSL_CERT_FILE", "/etc/ssl/certs/ca-certificates.crt"})
 	}
 	if ws := f.UvWorkspace; ws != nil {
-		rt.Workdir = "/app/" + ws.App
+		rt.Workdir = path.Join("/app", ws.App)
 	}
 	return []Stage{{Name: buildStage, From: fromImage(buildImage), Steps: steps}}, rt, nil
 }
