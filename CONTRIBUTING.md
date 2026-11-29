@@ -84,7 +84,7 @@ Commit lockfiles, and leave out `node_modules`, `.venv` and build output.
 
 ## Releases
 
-The maintainer releases by pushing a `v*` tag on `main`. Before 1.0, a release with a `feat:` commit bumps the minor version, and one with only fixes bumps the patch version. GoReleaser then builds `terril` for Linux and macOS on amd64 and arm64, attaches the archives and `checksums.txt` to the release, and writes its notes from the `feat:`, `fix:` and `perf:` commits since the last tag.
+The maintainer releases by pushing a `v*` tag on `main`. Before 1.0, a release with a `feat:` commit bumps the minor version, and one with only fixes bumps the patch version. GoReleaser then builds `terril` for Linux and macOS on amd64 and arm64, and attaches the archives and `checksums.txt` to the release. `scripts/release-notes` writes the notes from the commits since the last tag: breaking changes (`!`, with the `BREAKING CHANGE:` footer), then `feat`, `fix` and `perf`.
 
 ## Using AI tools
 

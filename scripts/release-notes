@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Prints the release notes for a tag: breaking changes, features, fixes and performance, from the
+# conventional commits since the previous tag.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+tag=${1:?usage: scripts/release-notes TAG}
+repo=https://github.com/LoriKarikari/terril
+prev=$(git describe --tags --abbrev=0 "$tag^" 2>/dev/null || true)
+range=${prev:+$prev..}$tag
+
+# "fix(node): copy x" becomes "**node:** copy x", and "fix: copy x" becomes "copy x".
+line() {
+    local sha=$1 subject=$2 scope text
+    scope=$(sed -nE 's/^[a-z]+\(([a-z0-9-]+)\)!?: .*/\1/p' <<<"$subject")
+    text=$(sed -E 's/^[a-z]+(\([a-z0-9-]+\))?!?: //' <<<"$subject")
+    printf '* %s%s ([%s](%s/commit/%s))\n' "${scope:+**$scope:** }" "$text" "${sha:0:7}" "$repo" "$sha"
+}
+
+section() {
+    local title=$1 pattern=$2 out=""
+    while IFS=$'\t' read -r sha subject; do
+        [[ -n $sha && $subject =~ $pattern ]] && out+=$(line "$sha" "$subject")$'\n'
+    done < <(git log --reverse --no-merges --format='%H%x09%s' "$range")
+    [[ -z $out ]] || printf '### %s\n\n%s\n' "$title" "$out"
+}
+
+breaking() {
+    local out=""
+    while IFS=$'\t' read -r sha subject; do
+        [[ $subject =~ ^[a-z]+(\([a-z0-9-]+\))?!: ]] || continue
+        local note
+        note=$(git log -1 --format=%B "$sha" | sed -n '/^BREAKING CHANGE: /,/^$/p' | sed 's/^BREAKING CHANGE: //' | tr '\n' ' ' | sed 's/ *$//')
+        out+=$(line "$sha" "$subject")$'\n'
+        [[ -z $note ]] || out+="  $note"$'\n'
+    done < <(git log --reverse --no-merges --format='%H%x09%s' "$range")
+    [[ -z $out ]] || printf '### ⚠ Breaking changes\n\n%s\n' "$out"
+}
+
+version=${tag#v}
+date=$(git for-each-ref --format='%(creatordate:short)' "refs/tags/$tag")
+if [[ -n $prev ]]; then
+    printf '## [%s](%s/compare/%s...%s) (%s)\n\n' "$version" "$repo" "$prev" "$tag" "$date"
+else
+    printf '## %s (%s)\n\n' "$version" "$date"
+fi
+breaking
+section Features '^feat(\([a-z0-9-]+\))?!?: '
+section Fixes '^fix(\([a-z0-9-]+\))?!?: '
+section Performance '^perf(\([a-z0-9-]+\))?!?: '

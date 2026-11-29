@@ -12,15 +12,6 @@ archives:
   - formats: [tar.gz]
 checksum:
   name_template: checksums.txt
+# scripts/release-notes writes the notes, which the release workflow passes with --release-notes.
 changelog:
-  use: github
-  groups:
-    - title: Features
-      regexp: '^feat(\([a-z0-9-]+\))?!?:.+$'
-      order: 0
-    - title: Fixes
-      regexp: '^fix(\([a-z0-9-]+\))?!?:.+$'
-      order: 1
-    - title: Performance
-      regexp: '^perf(\([a-z0-9-]+\))?!?:.+$'
-      order: 2
+  disable: true
