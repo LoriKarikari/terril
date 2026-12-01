@@ -34,7 +34,7 @@ func frankenphpURL(asset string) string {
 }
 
 // pin: datasource=docker depName=composer
-const composerVersion = "2.10.3"
+const composerVersion = "2.11.3"
 
 // frankenphp php-cli has no -d flag, and Composer passes -d settings to the scripts it runs.
 const phpWrapper = `#!/bin/sh
