@@ -21,13 +21,13 @@ var phpProvider = provider{
 // pin a release that already has a newer one; its binaries no longer change.
 //
 // pin: datasource=github-releases depName=php/frankenphp release=superseded
-const frankenphpVersion = "v1.13.3"
+const frankenphpVersion = "v1.13.6"
 
-// pin: datasource=github-release-attachments depName=php/frankenphp digestVersion=v1.13.3
-const frankenphpAmd64 = "f88db9972ddac5e4c097c8b703e585255e181411687e5a1f79ca4b6328526e0b"
+// pin: datasource=github-release-attachments depName=php/frankenphp digestVersion=v1.13.6
+const frankenphpAmd64 = "f0639ab1cdb0dd8c311c1d37b3278952b3c2b328106e09672b23f344f01d110a"
 
-// pin: datasource=github-release-attachments depName=php/frankenphp digestVersion=v1.13.3
-const frankenphpArm64 = "73bd5e8b82cb48e52c49ec124f1eba03bfa5608365c770372606ec4846fb929e"
+// pin: datasource=github-release-attachments depName=php/frankenphp digestVersion=v1.13.6
+const frankenphpArm64 = "6c73e46cd3475098f93d9f1565e1867fe8d034e688c463d0f6d869401521fd1c"
 
 func frankenphpURL(asset string) string {
 	return "https://github.com/php/frankenphp/releases/download/" + frankenphpVersion + "/frankenphp-linux-" + asset
