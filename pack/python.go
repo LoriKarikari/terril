@@ -20,7 +20,7 @@ const venv = "/app/.venv"
 const pythonDir = "/python"
 
 // pin: datasource=docker depName=ghcr.io/astral-sh/uv
-const uvVersion = "0.13.5"
+const uvVersion = "0.13.11"
 
 // pin: datasource=pypi depName=poetry
 const poetryVersion = "2.5.1"
