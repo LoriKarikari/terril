@@ -66,7 +66,7 @@ type nodeManager struct {
 const corepackVersion = "0.36.0"
 
 // pin: datasource=npm depName=pnpm
-const pnpmVersion = "12.23.0"
+const pnpmVersion = "12.25.1"
 
 // The newest pnpm 8 and 7, for lockfileVersion 6.0 and 5.4 lockfiles.
 //
