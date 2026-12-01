@@ -10,7 +10,7 @@ var rustProvider = provider{
 }
 
 // pin: datasource=docker depName=rust
-const rustVersion = "1.99"
+const rustVersion = "1.100"
 
 // cargo-chef turns the manifests into a recipe, so dependencies compile in a layer that a source
 // edit doesn't invalidate.
